@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wibuth-chram-2-beta</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181b24;
+      --border: #2a2f3d;
+      --accent: #00d084;
+      --accent-hover: #00b371;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 60px; }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { font-size: 1.2rem; color: var(--accent); }
+    .btn {
+      background: var(--accent);
+      color: #051b11;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-danger { background: var(--danger); color: white; }
+
+    .container { max-width: 1000px; margin: 20px auto; padding: 0 16px; }
+    .search-bar {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 1rem;
+      margin-bottom: 20px;
+    }
+
+    #adminPanel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    #adminPanel h2 { margin-bottom: 14px; font-size: 1.1rem; color: var(--accent); }
+    .form-grid { display: grid; gap: 12px; }
+    .form-grid input, .form-grid textarea {
+      width: 100%;
+      padding: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+    }
+    .admin-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card img {
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      background: #222634;
+    }
+    .card-body { padding: 16px; flex: 1; display: flex; flex-direction: column; }
+    .badge {
+      display: inline-block;
+      background: rgba(0, 208, 132, 0.15);
+      color: var(--accent);
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      width: fit-content;
+      font-weight: 600;
+    }
+    .card h3 { font-size: 1.1rem; margin-bottom: 6px; }
+    .card p { color: var(--muted); font-size: 0.9rem; line-height: 1.4; margin-bottom: 16px; flex: 1; }
+    .card-footer { display: flex; gap: 8px; }
+    .card-footer a {
+      flex: 1;
+      text-align: center;
+      text-decoration: none;
+      background: var(--accent);
+      color: #051b11;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>⚡ Wibuth-chram</h1>
+    <button class="btn btn-outline" onclick="toggleAdmin()">Modo Creador</button>
+  </header>
+
+  <div class="container">
+    <section id="adminPanel">
+      <h2>➕ Publicar nuevo contenido</h2>
+      <div class="form-grid">
+        <input type="text" id="title" placeholder="Título del juego o pack" required />
+        <input type="text" id="version" placeholder="Etiqueta o versión (ej. v2022.1.31 • Texturas)" />
+        <input type="url" id="image" placeholder="Enlace de imagen de portada (URL)" />
+        <textarea id="desc" rows="3" placeholder="Descripción breve..."></textarea>
+        <input type="url" id="link" placeholder="Enlace de descarga (MediaFire, Drive, etc.)" required />
+      </div>
+      <div class="admin-actions">
+        <button class="btn" onclick="addPost()">Publicar en la página</button>
+        <button class="btn btn-outline" onclick="exportCode()">📋 Copiar código actualizado</button>
+      </div>
+      <p style="color: var(--muted); font-size: 0.8rem; margin-top: 10px;">
+        *Para que todos vean tus nuevas publicaciones, pulsa <b>"Copiar código actualizado"</b> y pégalo en tu archivo index.html de GitHub.
+      </p>
+    </section>
+
+    <input type="text" class="search-bar" id="searchInput" placeholder="Buscar por nombre o versión..." onkeyup="renderPosts()" />
+
+    <div class="grid" id="postsGrid"></div>
+  </div>
+
+  <script>
+    const ADMIN_PASS = "1234";
+    let isAdmin = false;
+
+    const INITIAL_POSTS = [
+      {
+        id: 1,
+        title: "Stick War: Legacy - Pack de Skins",
+        version: "v2022.1.31 • Texturas",
+        image: "https://unsplash.com",
+        desc: "Paquete de texturas personalizadas listas para importar.",
+        link: "https://mediafire.com"
+      }
+    ];
+
+    let posts = JSON.parse(localStorage.getItem("my_mod_posts")) || INITIAL_POSTS;
+
+    function toggleAdmin() {
+      if (!isAdmin) {
+        const pass = prompt("Ingresa la contraseña de creador (1234):");
+        if (pass !== ADMIN_PASS) return alert("Contraseña incorrecta.");
+        isAdmin = true;
+      } else {
+        isAdmin = false;
+      }
+      document.getElementById("adminPanel").style.display = isAdmin ? "block" : "none";
+      renderPosts();
+    }
+
+    function addPost() {
+      const title = document.getElementById("title").value.trim();
+      const version = document.getElementById("version").value.trim() || "Nuevo";
+      const image = document.getElementById("image").value.trim() || "https://unsplash.com";
+      const desc = document.getElementById("desc").value.trim();
+      const link = document.getElementById("link").value.trim();
+
+      if (!title || !link) return alert("El título y el enlace de descarga son obligatorios.");
+
+      posts.unshift({ id: Date.now(), title, version, image, desc, link });
+      localStorage.setItem("my_mod_posts", JSON.stringify(posts));
+
+      document.getElementById("title").value = "";
+      document.getElementById("version").value = "";
+      document.getElementById("image").value = "";
+      document.getElementById("desc").value = "";
+      document.getElementById("link").value = "";
+      renderPosts();
+    }
+
+    function deletePost(id) {
+      if (!confirm("¿Eliminar esta publicación?")) return;
+      posts = posts.filter(p => p.id !== id);
+      localStorage.setItem("my_mod_posts", JSON.stringify(posts));
+      renderPosts();
+    }
+
+    function renderPosts() {
+      const query = document.getElementById("searchInput").value.toLowerCase();
+      const grid = document.getElementById("postsGrid");
+      grid.innerHTML = "";
+
+      const filtered = posts.filter(p =>
+        p.title.toLowerCase().includes(query) || p.version.toLowerCase().includes(query)
+      );
+
+      filtered.forEach(post => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <img src="${post.image}" alt="${post.title}" />
+          <div class="card-body">
+            <span class="badge">${post.version}</span>
+            <h3>${post.title}</h3>
+            <p>${post.desc}</p>
+            <div class="card-footer">
+              <a href="${post.link}" target="_blank" rel="noopener">Descargar</a>
+              ${isAdmin ? `<button class="btn btn-danger" onclick="deletePost(${post.id})">Borrar</button>` : ""}
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function exportCode() {
+      const currentScript = document.documentElement.outerHTML;
+      const updated = currentScript.replace(
+        /const INITIAL_POSTS = \[[\s\S]*?\];/,
+        `const INITIAL_POSTS = ${JSON.stringify(posts, null, 2)};`
+      );
+      navigator.clipboard.writeText("<!DOCTYPE html>\n" + updated).then(() => {
+        alert("✅ ¡Código copiado! Pégalo en tu archivo index.html de GitHub.");
+      });
+    }
+
+    renderPosts();
+  </script>
+</body>
+</html>
